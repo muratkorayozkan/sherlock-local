@@ -11,7 +11,55 @@ function updateActions() {
   $("retry-selected").disabled = busy || !retrySelection.size;
   $("retry-unknown").disabled = busy || !job?.results.some((row) => row.status === "unknown");
   $("save-scan").disabled = busy || !job?.results.length || scans.some((scan) => scan.id === job?.id);
+  $("name-candidates").querySelectorAll("button").forEach((button) => { button.disabled = busy; });
 }
+
+async function searchName(onGitHub) {
+  if (!$("name-form").reportValidity()) return;
+  const name = $("full-name").value.trim();
+  const status = $("name-status");
+  const list = $("name-candidates");
+  $("suggest-names").disabled = true;
+  $("github-name-search").disabled = true;
+  list.replaceChildren();
+  status.textContent = onGitHub ? "GitHub’da aranıyor…" : "Öneriler hazırlanıyor…";
+  try {
+    const data = await api(onGitHub ? "/api/github-name-search" : "/api/name-candidates",
+      {method: "POST", body: JSON.stringify({name})});
+    const candidates = onGitHub ? data.matches : data.candidates;
+    if ($("full-name").value.trim() !== name) return;
+    for (const candidate of candidates) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "secondary";
+      button.textContent = "@" + candidate;
+      button.addEventListener("click", () => {
+        $("username").value = candidate;
+        $("username").focus();
+        status.textContent = "Kullanıcı adı seçildi. Platformları seçip aramayı başlatabilirsin.";
+      });
+      list.append(button);
+    }
+    status.textContent = onGitHub
+      ? `GitHub’da ${candidates.length} olası profil eşleşmesi bulundu.`
+      : `${candidates.length} öneri bulundu.`;
+    updateActions();
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    $("suggest-names").disabled = false;
+    $("github-name-search").disabled = false;
+  }
+}
+$("name-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  searchName(false);
+});
+$("github-name-search").addEventListener("click", () => searchName(true));
+$("full-name").addEventListener("input", () => {
+  $("name-status").textContent = "";
+  $("name-candidates").replaceChildren();
+});
 function error(message) { $("error").textContent = message; $("error").hidden = !message; }
 async function api(path, options = {}) {
   const response = await fetch(path, {...options, headers: {"Content-Type": "application/json", ...options.headers}});

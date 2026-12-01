@@ -28,7 +28,7 @@ Bu uygulamanın arama motoru **[sherlock-project/sherlock](https://github.com/sh
 
 ## Windows'ta başlatma
 
-64 bit Windows için [en güncel sürümden](https://github.com/muratkorayozkan/sherlock-local/releases/latest) `SherlockLocal-0.2.1-Windows-x64-Setup.exe` dosyasını indir ve aç. Kurulum kendi Windows hesabına yapılır. Python kurulumu ve yönetici yetkisi gerekmez. Sonrasında Başlat menüsünden **Sherlock Local** uygulamasını açabilirsin.
+64 bit Windows için [en güncel sürümden](https://github.com/muratkorayozkan/sherlock-local/releases/latest) `SherlockLocal-0.3.0-Windows-x64-Setup.exe` dosyasını indir ve aç. Kurulum kendi Windows hesabına yapılır. Python kurulumu ve yönetici yetkisi gerekmez. Sonrasında Başlat menüsünden **Sherlock Local** uygulamasını açabilirsin.
 
 Kurulum dosyası dijital olarak imzalanmamıştır. Sürümdeki SHA-256 dosyası ile indirdiğin dosyanın özetini karşılaştırabilirsin. Uygulamayı kaldırmak için aynı kurulum dosyasını PowerShell'de `--uninstall` ile çalıştır. Bu işlem tarayıcıdaki tarama kayıtlarını silmez.
 
@@ -68,6 +68,10 @@ Ortamı yenilemek için uygulama kapalıyken `.venv` içindeki Python ile `pytho
 
 ## Kullanım
 
+**Ad ve soyadla ara** bölümünde bir isim girerek olası kullanıcı adları oluşturabilirsin. Örneğin `Deniz Yılmaz` için `denizyilmaz`, `deniz.yilmaz` ve `dyilmaz` gibi öneriler çıkar. Öneriler yerel olarak üretilir. **GitHub’da ada göre ara** düğmesi adı GitHub’a gönderir ve herkese açık profil adlarından en fazla on olası eşleşme döndürür. Önerilen veya bulunan bir kullanıcı adını seçip platform aramasını başlatabilirsin.
+
+Tarama, zaman aşımı veya geçici sunucu hatası alan en fazla sekiz platformu kısa bir beklemeden sonra birer kez yeniden kontrol eder. Bot engeli ve istek sınırı yanıtları belirsiz olarak kalır.
+
 1. Profil URL'si yerine kullanıcı adını yaz. Başındaki `@` işaretini ekleme.
 2. Popüler platformları kullan veya **Platformları seç** bölümünden listeyi düzenle.
 3. **Aramayı başlat** düğmesine bas. Başka arama başlatmadan önce mevcut aramayı tamamla veya durdur.
@@ -95,7 +99,7 @@ python -m pip install . -r requirements-build.txt
 ```
 
 Kurulum dosyası `dist` klasöründe oluşur.
-Bütün kurulum akışını geçici bir kullanıcı klasöründe doğrulamak için `python scripts/smoke-windows.py dist/SherlockLocal-0.2.1-Windows-x64-Setup.exe` komutunu çalıştır. Bu kontrol gerçek bir GitHub araması yapar ve internet bağlantısı gerektirir.
+Bütün kurulum akışını geçici bir kullanıcı klasöründe doğrulamak için `python scripts/smoke-windows.py dist/SherlockLocal-0.3.0-Windows-x64-Setup.exe` komutunu çalıştır. Bu kontrol gerçek bir GitHub araması yapar ve internet bağlantısı gerektirir.
 
 ```sh
 python -m pip install -e ".[dev]"

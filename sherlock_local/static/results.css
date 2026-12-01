@@ -33,3 +33,25 @@
 
 #comparison-results:empty, #history-message:empty { display: none; }
 #results-body input[type="checkbox"] { accent-color: var(--green); }
+
+.name-search {
+  margin-bottom: 1rem;
+  padding-bottom: .85rem;
+  border-bottom: 1px solid var(--border);
+  font-size: .9rem;
+}
+
+.name-search summary { cursor: pointer; font-weight: 600; }
+.name-search form { margin-top: .8rem; }
+.name-search .scan-actions { margin-block: .5rem; }
+.name-search input {
+  min-width: 0;
+  flex: 1 1 12rem;
+  padding: .55rem .7rem;
+  border: 1px solid var(--border);
+  border-radius: .35rem;
+  font: inherit;
+}
+
+.name-search p { font-size: .8rem; line-height: 1.5; }
+#name-status:empty, #name-candidates:empty { display: none; }

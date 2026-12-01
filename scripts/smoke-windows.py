@@ -54,7 +54,11 @@ def main():
                     raise RuntimeError("Installed app did not start")
                 assert "GitHub" in json.loads(request(base, "/api/sites"))["sites"]
                 assert request(base, "/static/app.js")
-                job = json.loads(request(base, "/api/searches", {"username": "octocat", "sites": ["GitHub"]}))
+                candidates = json.loads(request(base, "/api/name-candidates", {"name": "Octo Cat"}))["candidates"]
+                assert candidates[0] == "octocat"
+                matches = json.loads(request(base, "/api/github-name-search", {"name": "Linus Torvalds"}))["matches"]
+                assert "torvalds" in matches
+                job = json.loads(request(base, "/api/searches", {"username": candidates[0], "sites": ["GitHub"]}))
                 path = f"/api/searches/{job['id']}"
                 for _ in range(120):
                     result = json.loads(request(base, path))

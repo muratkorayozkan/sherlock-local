@@ -7,7 +7,7 @@
   <div class="workspace-label">ÇALIŞMA ALANI</div>
   <a class="nav active" href="/">⌕ <span>Kullanıcı adı ara</span><span class="nav-dot"></span></a>
   <div class="sidebar-note"><span class="note-symbol">↗</span><strong>Açık kaynak gücü.<br>Yerel çalışma alanın.</strong><p>Sherlock motoruyla herkese açık profilleri tek bir yerden keşfet.</p><a href="https://github.com/sherlock-project/sherlock" target="_blank" rel="noopener noreferrer">Sherlock projesi ↗</a></div>
-  <div class="local-status"><span class="dot"></span> Bu bilgisayarda çalışıyor<span>127.0.0.1 · v0.2.1</span></div>
+  <div class="local-status"><span class="dot"></span> Bu bilgisayarda çalışıyor<span>127.0.0.1 · v0.3.0</span></div>
 </aside>
 <main>
   <header class="topbar"><span>Çalışma alanı <span class="breadcrumb">/</span> <b>Kullanıcı adı arama</b></span><span class="private-badge"><span class="dot"></span> Yerel oturum</span></header>
@@ -15,6 +15,20 @@
     <div class="page-heading"><div><div class="eyebrow">DİJİTAL İZLERİ KEŞFET</div><h1>Bir kullanıcı adı.<br><span>Birçok olasılık.</span></h1><p>Bir kullanıcı adının hangi platformlarda kullanıldığını araştır.</p></div><div class="heading-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><span class="art-at">@</span><span class="art-point p1"></span><span class="art-point p2"></span><span class="art-point p3"></span></div></div>
     <section class="search-panel" aria-labelledby="search-title">
       <div class="panel-title"><h2 id="search-title">Yeni arama</h2><span class="engine-badge">POWERED BY SHERLOCK</span></div>
+      <details class="name-search">
+        <summary>Ad ve soyadla ara</summary>
+        <form id="name-form">
+          <label for="full-name">Ad ve soyad</label>
+          <div class="scan-actions">
+            <input id="full-name" name="full-name" placeholder="Örnek: Deniz Yılmaz" maxlength="100" autocomplete="off" required>
+            <button class="secondary" id="suggest-names" type="submit">Kullanıcı adı öner</button>
+            <button class="secondary" id="github-name-search" type="button">GitHub’da ada göre ara</button>
+          </div>
+        </form>
+        <p>Bir öneri seçip platformlarda ara veya adı GitHub’a göndererek herkese açık profil adlarını sorgula. Profil eşleşmesi kişinin kimliğini doğrulamaz.</p>
+        <p id="name-status" role="status"></p>
+        <div id="name-candidates" class="scan-actions" aria-label="Kullanıcı adı önerileri"></div>
+      </details>
       <form id="search-form">
         <label for="username">Kullanıcı adı</label>
         <div class="search-row"><div class="username-wrap"><span aria-hidden="true">@</span><input id="username" name="username" placeholder="Aramak istediğin kullanıcı adı" maxlength="64" autocomplete="off" spellcheck="false" required><kbd>↵</kbd></div><button class="primary" id="search-button" type="submit"><span>⌕</span> Aramayı başlat <span>↗</span></button><button id="cancel-button" class="secondary" type="button" hidden>Durdur</button></div>

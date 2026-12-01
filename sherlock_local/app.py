@@ -13,6 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from sherlock_local.catalog import CatalogStore
 from sherlock_local.jobs import BusyError, JobManager
+from sherlock_local.names import github_name_matches, username_candidates
 
 STATIC = Path(__file__).parent / "static"
 
@@ -33,6 +34,10 @@ class SearchRequest(BaseModel):
 class RetryRequest(BaseModel):
     sites: list[str] = Field(min_length=1, max_length=1000)
     timeout: int = Field(default=15, ge=3, le=60)
+
+
+class NameRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
 
 
 def csv_cell(value):
@@ -78,6 +83,29 @@ def create_app(manager=None, catalog=None):
         names = sorted(definitions, key=str.casefold)
         popular = [name for name in ["GitHub", "Reddit", "Instagram", "YouTube", "Pinterest", "Twitch", "Steam", "GitLab", "Medium", "Spotify"] if name in names]
         return {"sites": names, "popular": popular, "engine": "Sherlock 0.16.0", "catalog": revision}
+
+    def validated_candidates(body):
+        try:
+            candidates = username_candidates(body.name)
+        except ValueError as error:
+            raise HTTPException(422, str(error))
+        if not candidates:
+            raise HTTPException(422, "Bu addan geçerli uzunlukta bir kullanıcı adı üretilemedi.")
+        return candidates
+
+    @app.post("/api/name-candidates")
+    def name_candidates(body: NameRequest):
+        return {"candidates": validated_candidates(body)}
+
+    @app.post("/api/github-name-search")
+    def github_name_search(body: NameRequest):
+        validated_candidates(body)
+        try:
+            return {"matches": github_name_matches(body.name)}
+        except RequestException as error:
+            raise HTTPException(502, "GitHub’a bağlanılamadı.") from error
+        except ValueError as error:
+            raise HTTPException(502, str(error)) from error
 
     @app.post("/api/catalog/update")
     def update_catalog():

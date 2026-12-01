@@ -56,8 +56,11 @@ def test_inconclusive_never_becomes_absent(monkeypatch, status):
 
 @pytest.mark.parametrize("code", [401, 403, 429, 500, 503])
 def test_http_failures_are_inconclusive_with_real_engine(monkeypatch, code):
+    requests_seen = []
+
     class Handler(BaseHTTPRequestHandler):
         def do_HEAD(self):
+            requests_seen.append(self.path)
             self.send_response(code)
             self.end_headers()
 
@@ -78,3 +81,34 @@ def test_http_failures_are_inconclusive_with_real_engine(monkeypatch, code):
         thread.join(timeout=3)
     assert events[1]["status"] == "unknown"
     assert str(code) in events[1]["detail"]
+    assert len(requests_seen) == (2 if code in {500, 503} else 1)
+
+
+def test_transient_failure_recovers_without_duplicate_result(monkeypatch):
+    attempts = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_HEAD(self):
+            attempts.append(self.path)
+            self.send_response(503 if len(attempts) == 1 else 200)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    definitions = {"Example": {"urlMain": base, "url": base + "/{}", "errorType": "status_code"}}
+    events = []
+    try:
+        worker.run_scan({"username": "alice", "definitions": definitions}, events.append)
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=3)
+    assert len(attempts) == 2
+    assert [event["type"] for event in events] == ["started", "result", "done"]
+    assert events[1]["status"] == "found"
+    assert events[1]["http_status"] == 200
