@@ -28,7 +28,7 @@ Bu uygulamanın arama motoru **[sherlock-project/sherlock](https://github.com/sh
 
 ## Windows'ta başlatma
 
-64 bit Windows için [en güncel sürümden](https://github.com/muratkorayozkan/sherlock-local/releases/latest) `SherlockLocal-0.3.0-Windows-x64-Setup.exe` dosyasını indir ve aç. Kurulum kendi Windows hesabına yapılır. Python kurulumu ve yönetici yetkisi gerekmez. Sonrasında Başlat menüsünden **Sherlock Local** uygulamasını açabilirsin.
+64 bit Windows için [en güncel sürümden](https://github.com/muratkorayozkan/sherlock-local/releases/latest) `SherlockLocal-0.3.1-Windows-x64-Setup.exe` dosyasını indir ve aç. Kurulum kendi Windows hesabına yapılır. Python kurulumu ve yönetici yetkisi gerekmez. Sonrasında Başlat menüsünden **Sherlock Local** uygulamasını açabilirsin.
 
 Kurulum dosyası dijital olarak imzalanmamıştır. Sürümdeki SHA-256 dosyası ile indirdiğin dosyanın özetini karşılaştırabilirsin. Uygulamayı kaldırmak için aynı kurulum dosyasını PowerShell'de `--uninstall` ile çalıştır. Bu işlem tarayıcıdaki tarama kayıtlarını silmez.
 
@@ -72,6 +72,8 @@ Ortamı yenilemek için uygulama kapalıyken `.venv` içindeki Python ile `pytho
 
 Tarama, zaman aşımı veya geçici sunucu hatası alan en fazla sekiz platformu kısa bir beklemeden sonra birer kez yeniden kontrol eder. Bot engeli ve istek sınırı yanıtları belirsiz olarak kalır.
 
+Sonuç başlığında kullanıcı adını elle mi girdiğini, isimden üretilen önerilerden mi seçtiğini, yoksa GitHub ad aramasında mı bulduğunu görebilirsin. Bu kaynak yeniden kontrol, kayıt ve CSV indirmede korunur. Eski taramalarda kaynak bilgisi bulunmayabilir.
+
 1. Profil URL'si yerine kullanıcı adını yaz. Başındaki `@` işaretini ekleme.
 2. Popüler platformları kullan veya **Platformları seç** bölümünden listeyi düzenle.
 3. **Aramayı başlat** düğmesine bas. Başka arama başlatmadan önce mevcut aramayı tamamla veya durdur.
@@ -99,7 +101,7 @@ python -m pip install . -r requirements-build.txt
 ```
 
 Kurulum dosyası `dist` klasöründe oluşur.
-Bütün kurulum akışını geçici bir kullanıcı klasöründe doğrulamak için `python scripts/smoke-windows.py dist/SherlockLocal-0.3.0-Windows-x64-Setup.exe` komutunu çalıştır. Bu kontrol gerçek bir GitHub araması yapar ve internet bağlantısı gerektirir.
+Bütün kurulum akışını geçici bir kullanıcı klasöründe doğrulamak için `python scripts/smoke-windows.py dist/SherlockLocal-0.3.1-Windows-x64-Setup.exe` komutunu çalıştır. Bu kontrol gerçek bir GitHub araması yapar ve internet bağlantısı gerektirir.
 
 ```sh
 python -m pip install -e ".[dev]"

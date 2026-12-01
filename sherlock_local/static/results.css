@@ -26,6 +26,11 @@
   background: white;
 }
 
+.scan-history .scan-actions > label {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .scan-history p, .scan-history li {
   font-size: .85rem;
   line-height: 1.5;
@@ -55,3 +60,8 @@
 
 .name-search p { font-size: .8rem; line-height: 1.5; }
 #name-status:empty, #name-candidates:empty { display: none; }
+
+.search-source {
+  font-size: .8rem;
+  margin-block: .5rem;
+}

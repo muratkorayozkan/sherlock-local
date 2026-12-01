@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sherlock-local"
-version = "0.3.0"
+version = "0.3.1"
 description = "Sherlock powered local username search with a Turkish browser interface"
 requires-python = ">=3.10"
 dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.34,<1", "sherlock-project==0.16.0"]

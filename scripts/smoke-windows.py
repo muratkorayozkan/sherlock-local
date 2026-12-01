@@ -58,7 +58,9 @@ def main():
                 assert candidates[0] == "octocat"
                 matches = json.loads(request(base, "/api/github-name-search", {"name": "Linus Torvalds"}))["matches"]
                 assert "torvalds" in matches
-                job = json.loads(request(base, "/api/searches", {"username": candidates[0], "sites": ["GitHub"]}))
+                job = json.loads(request(base, "/api/searches", {
+                    "username": candidates[0], "sites": ["GitHub"], "source": "name_candidate",
+                }))
                 path = f"/api/searches/{job['id']}"
                 for _ in range(120):
                     result = json.loads(request(base, path))
@@ -67,7 +69,9 @@ def main():
                     time.sleep(0.25)
                 assert result["state"] == "completed", result
                 assert result["results"][0]["status"] == "found", result
-                assert b"octocat" in request(base, path + "/csv")
+                assert result["source"] == "name_candidate"
+                csv = request(base, path + "/csv").decode("utf-8-sig")
+                assert "octocat" in csv and "İsimden üretilen öneri" in csv
             except Exception:
                 print((root / "server.log").read_text(encoding="utf-8", errors="replace"))
                 raise

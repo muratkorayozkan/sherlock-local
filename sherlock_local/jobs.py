@@ -28,7 +28,8 @@ class JobManager:
         self.processes = {}
         self.lock = threading.RLock()
 
-    def start(self, username, sites, timeout, *, definitions=None, previous=None, catalog_version=None):
+    def start(self, username, sites, timeout, *, definitions=None, previous=None, catalog_version=None,
+              source="manual"):
         with self.lock:
             if any(job["state"] == "running" for job in self.jobs.values()):
                 raise BusyError("Önce devam eden aramayı durdurun veya tamamlanmasını bekleyin.")
@@ -38,7 +39,8 @@ class JobManager:
             saved = copy.deepcopy(previous["results"]) if previous else []
             job = {"id": job_id, "username": username, "state": "running", "total": len(sites),
                    "results": saved, "error": None, "started_at": time.time(),
-                   "checked": 0, "retry": previous is not None, "catalog_version": catalog_version}
+                   "checked": 0, "retry": previous is not None, "catalog_version": catalog_version,
+                   "source": previous.get("source") if previous is not None else source}
             payload = {"username": username, "sites": sites, "timeout": timeout, "definitions": definitions}
             process = subprocess.Popen(self.command_factory(payload), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                        stderr=subprocess.DEVNULL, text=True, encoding="utf-8",

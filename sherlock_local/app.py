@@ -3,6 +3,7 @@ import io
 import re
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -16,10 +17,16 @@ from sherlock_local.jobs import BusyError, JobManager
 from sherlock_local.names import github_name_matches, username_candidates
 
 STATIC = Path(__file__).parent / "static"
+SOURCE_LABELS = {
+    "manual": "Elle girildi",
+    "name_candidate": "İsimden üretilen öneri",
+    "github_name": "GitHub isim araması",
+}
 
 
 class SearchRequest(BaseModel):
     username: str
+    source: Literal["manual", "name_candidate", "github_name"] = "manual"
     sites: list[str] = Field(default_factory=list, max_length=1000)
     timeout: int = Field(default=15, ge=3, le=60)
 
@@ -124,14 +131,14 @@ def create_app(manager=None, catalog=None):
         except OSError:
             raise HTTPException(503, "Katalog geri yüklenemedi.")
 
-    def launch(username, sites, timeout, previous=None):
+    def launch(username, sites, timeout, *, source="manual", previous=None):
         definitions, revision = catalog.snapshot()
         names = list(dict.fromkeys(sites)) or list(definitions)
         if any(name not in definitions for name in names):
             raise HTTPException(422, "Bilinmeyen platform seçildi.")
         try:
             return manager.start(username, names, timeout, definitions={name: definitions[name] for name in names},
-                                 catalog_version=revision["version"], previous=previous)
+                                 catalog_version=revision["version"], previous=previous, source=source)
         except BusyError as error:
             raise HTTPException(409, str(error))
         except OSError:
@@ -139,7 +146,7 @@ def create_app(manager=None, catalog=None):
 
     @app.post("/api/searches", status_code=202)
     def start_search(body: SearchRequest):
-        return launch(body.username, body.sites, body.timeout)
+        return launch(body.username, body.sites, body.timeout, source=body.source)
 
     @app.post("/api/searches/{job_id}/retry", status_code=202)
     def retry_search(job_id: str, body: RetryRequest):
@@ -165,10 +172,15 @@ def create_app(manager=None, catalog=None):
         job = get_job(job_id)
         output = io.StringIO(newline="")
         writer = csv.writer(output)
-        writer.writerow(["Kullanıcı adı", "Platform", "Durum", "Profil URL", "Süre (sn)", "Açıklama", "HTTP", "Katalog"])
+        writer.writerow(["Kullanıcı adı", "Platform", "Durum", "Profil URL", "Süre (sn)", "Açıklama", "Kullanıcı adı kaynağı", "HTTP", "Katalog"])
         labels = {"found": "Bulundu", "absent": "Bulunamadı", "unknown": "Kontrol edilemedi"}
+        source = SOURCE_LABELS.get(job.get("source"), "Kaynak kaydedilmedi")
         for result in job["results"]:
-            writer.writerow([csv_cell(v) for v in [job["username"], result["site"], labels[result["status"]], result["url"], result.get("elapsed"), result.get("detail"), result.get("http_status"), result.get("catalog_version")]])
+            writer.writerow([csv_cell(v) for v in [
+                job["username"], result["site"], labels[result["status"]], result["url"],
+                result.get("elapsed"), result.get("detail"), source, result.get("http_status"),
+                result.get("catalog_version"),
+            ]])
         return Response(output.getvalue().encode("utf-8-sig"), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="sherlock-{job_id[:8]}.csv"'})
 

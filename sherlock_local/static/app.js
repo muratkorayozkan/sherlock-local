@@ -2,6 +2,19 @@
 const $ = (id) => document.getElementById(id);
 let catalog = [], popular = [], selection = new Set(), job = null, timer = null, filter = "all", pollingErrors = 0;
 const labels = {found: "Bulundu", absent: "Bulunamadı", unknown: "Kontrol edilemedi"};
+const sourceLabels = new Map([
+  ["manual", "Elle girildi"],
+  ["name_candidate", "İsimden üretilen öneri"],
+  ["github_name", "GitHub isim araması"],
+]);
+let usernameSource = "manual";
+
+function setUsernameSource(source) {
+  usernameSource = source;
+  $("username-source").textContent = sourceLabels.get(source) ?? "Kaynak kaydedilmedi";
+}
+
+$("username").addEventListener("input", () => setUsernameSource("manual"));
 const retrySelection = new Set();
 const historyKey = "sherlock-saved-scans-v1";
 let scans = [], submitting = false;
@@ -35,6 +48,7 @@ async function searchName(onGitHub) {
       button.textContent = "@" + candidate;
       button.addEventListener("click", () => {
         $("username").value = candidate;
+        setUsernameSource(onGitHub ? "github_name" : "name_candidate");
         $("username").focus();
         status.textContent = "Kullanıcı adı seçildi. Platformları seçip aramayı başlatabilirsin.";
       });
@@ -105,6 +119,8 @@ function render() {
   $("progress-count").textContent = `${checked} / ${job.total} platform`;
   $("progress-label").textContent = {running: "Platformlar kontrol ediliyor…", completed: "Arama tamamlandı", cancelled: "Arama durduruldu · tamamlanan sonuçlar korundu", failed: "Arama tamamlanamadı"}[job.state];
   $("result-subtitle").textContent = `@${job.username} · ${job.retry ? "Yeniden kontrol" : "Arama"} · ${job.catalog_version ?? "Katalog bilgisi yok"}`;
+  $("result-source").textContent = sourceLabels.get(job.source) ?? "Kaynak kaydedilmedi";
+  $("result-source-line").hidden = false;
   $("result-count").textContent = results.length;
   $("empty-state").hidden = true; $("results-toolbar").hidden = false; $("table-wrap").hidden = false;
   $("result-actions").hidden = false;
@@ -181,7 +197,12 @@ async function submitSearch(path, payload) {
 $("search-form").addEventListener("submit", (event) => {
   event.preventDefault();
   if (!selection.size) return error("En az bir platform seçin.");
-  submitSearch("/api/searches", {username:$("username").value.trim(), sites:[...selection], timeout:Number($("timeout").value)});
+  submitSearch("/api/searches", {
+    username: $("username").value.trim(),
+    source: usernameSource,
+    sites: [...selection],
+    timeout: Number($("timeout").value),
+  });
 });
 function retry(sites) {
   if (job && sites.length) return submitSearch(`/api/searches/${job.id}/retry`, {sites, timeout:Number($("timeout").value)});
@@ -244,7 +265,8 @@ function refreshHistory() {
     select.replaceChildren(new Option("Tarama seç", ""));
     for (const scan of scans) {
       const date = new Date(scan.started_at * 1000).toLocaleString("tr");
-      select.add(new Option(`@${scan.username} · ${date} · ${scan.results.length} sonuç`, scan.id));
+      const source = sourceLabels.get(scan.source) ?? "Kaynak kaydedilmedi";
+      select.add(new Option(`@${scan.username} · ${date} · ${scan.results.length} sonuç · ${source}`, scan.id));
     }
     if (scans.some((scan) => scan.id === previous)) select.value = previous;
   }
@@ -322,7 +344,17 @@ async function init() {
     const data = await api("/api/sites"); catalog = data.sites; popular = data.popular; selection = new Set(popular); buildPlatforms();
     showCatalog(data.catalog);
     const active = sessionStorage.getItem("sherlock-active");
-    if (active) { try { job = await api(`/api/searches/${active}`); $("username").value = job.username; render(); poll(); } catch { sessionStorage.removeItem("sherlock-active"); } }
+    if (active) {
+      try {
+        job = await api(`/api/searches/${active}`);
+        $("username").value = job.username;
+        setUsernameSource(sourceLabels.has(job.source) ? job.source : "manual");
+        render();
+        poll();
+      } catch {
+        sessionStorage.removeItem("sherlock-active");
+      }
+    }
   } catch(e) { error("Platformlar yüklenemedi: " + e.message); $("search-button").disabled = true; }
 }
 init();

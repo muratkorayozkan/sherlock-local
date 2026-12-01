@@ -1,3 +1,5 @@
+import csv
+import io
 import sys
 import time
 
@@ -51,7 +53,9 @@ def test_retry_keeps_unselected_results_and_counts_only_new_checks(tmp_path):
 
     with TestClient(create_app(manager, CatalogStore(tmp_path / "catalog.json")),
                     base_url="http://127.0.0.1:8765") as client:
-        first = client.post("/api/searches", json={"username": "alice", "sites": ["GitHub", "Reddit"]})
+        first = client.post("/api/searches", json={
+            "username": "alice", "sites": ["GitHub", "Reddit"], "source": "github_name",
+        })
         assert first.status_code == 202
         job = completed(client, first.json()["id"])
         url = f"/api/searches/{job['id']}/retry"
@@ -60,8 +64,12 @@ def test_retry_keeps_unselected_results_and_counts_only_new_checks(tmp_path):
         assert retry.status_code == 202
         result = completed(client, retry.json()["id"])
         assert result["checked"] == result["total"] == 1
+        assert job["source"] == result["source"] == "github_name"
         assert {row["site"]: row["status"] for row in result["results"]} == {
             "GitHub": "found",
             "Reddit": "unknown",
         }
         assert client.get(f"/api/searches/{job['id']}").json()["results"] == job["results"]
+        exported = client.get(f"/api/searches/{result['id']}/csv")
+        rows = list(csv.DictReader(io.StringIO(exported.content.decode("utf-8-sig"))))
+        assert [row["Kullanıcı adı kaynağı"] for row in rows] == ["GitHub isim araması"] * 2
