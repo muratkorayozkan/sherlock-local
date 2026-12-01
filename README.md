@@ -2,7 +2,7 @@
 
 Bilgisayarında çalışan, **Türkçe kullanıcı adı arama uygulaması**. Bir kullanıcı adını platformlar arasında arar, sonuçları tarayıcıda gösterir ve CSV olarak dışa aktarır.
 
-![Sherlock Local demosu: kullanıcı adı arama, yeniden kontrol ve tarama karşılaştırması](docs/images/sherlock-local-demo.gif)
+![Sherlock Local demosu: isimden kullanıcı adı seçimi, sonuçta kaynak etiketi ve tarama karşılaştırması](docs/images/sherlock-local-demo.gif)
 
 ## Sherlock hakkında
 
