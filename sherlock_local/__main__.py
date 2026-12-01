@@ -25,7 +25,9 @@ def main():
         timer = threading.Timer(1.5, webbrowser.open, args=(url,))
         timer.daemon = True
         timer.start()
-    uvicorn.run("sherlock_local.app:app", host="127.0.0.1", port=args.port, access_log=False)
+    from sherlock_local.app import app
+
+    uvicorn.run(app, host="127.0.0.1", port=args.port, access_log=False)
 
 
 if __name__ == "__main__":

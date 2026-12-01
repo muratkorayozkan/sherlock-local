@@ -28,6 +28,12 @@ Bu uygulamanın arama motoru **[sherlock-project/sherlock](https://github.com/sh
 
 ## Windows'ta başlatma
 
+64 bit Windows için [en güncel sürümden](https://github.com/muratkorayozkan/sherlock-local/releases/latest) `SherlockLocal-0.2.1-Windows-x64-Setup.exe` dosyasını indir ve aç. Kurulum kendi Windows hesabına yapılır. Python kurulumu ve yönetici yetkisi gerekmez. Sonrasında Başlat menüsünden **Sherlock Local** uygulamasını açabilirsin.
+
+Kurulum dosyası dijital olarak imzalanmamıştır. Sürümdeki SHA-256 dosyası ile indirdiğin dosyanın özetini karşılaştırabilirsin. Uygulamayı kaldırmak için aynı kurulum dosyasını PowerShell'de `--uninstall` ile çalıştır. Bu işlem tarayıcıdaki tarama kayıtlarını silmez.
+
+### Kaynak koddan başlatma
+
 Ön koşul: **Python 3.10 veya üzeri** ([python.org](https://www.python.org/downloads/)). Python kurulumunda Python launcher veya PATH seçeneğini etkinleştir.
 
 ```powershell
@@ -80,6 +86,16 @@ Aynı kullanıcı adı, hesapların aynı kişiye ait olduğunu kanıtlamaz. Pla
 Her istek için süre sınırı 3–60 saniye, bütün tarama için 10 dakikadır. Tek seferde bir tarama yürütülür. Sunucu, son 20 taramayı uygulama kapanana kadar bellekte tutar. Açıkça kaydettiğin taramalar tarayıcıda kalır. Sekmede devam eden aramanın rastgele kimliği `sessionStorage` içinde tutulur. İndirilen CSV dosyaları bilgisayarında kalır. Uygulama sorguları platformlara gönderir; platformlar normal ağ isteği bilgilerini görebilir.
 
 ## Geliştirme ve test
+
+Windows kurulum dosyasını yeniden üretmek için 64 bit Windows üzerinde Python 3.11+ ile proje ve derleme bağımlılıklarını kur:
+
+```powershell
+python -m pip install . -r requirements-build.txt
+.\scripts\build-windows.ps1
+```
+
+Kurulum dosyası `dist` klasöründe oluşur.
+Bütün kurulum akışını geçici bir kullanıcı klasöründe doğrulamak için `python scripts/smoke-windows.py dist/SherlockLocal-0.2.1-Windows-x64-Setup.exe` komutunu çalıştır. Bu kontrol gerçek bir GitHub araması yapar ve internet bağlantısı gerektirir.
 
 ```sh
 python -m pip install -e ".[dev]"

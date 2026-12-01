@@ -13,9 +13,15 @@ class BusyError(Exception):
     pass
 
 
+def worker_command(_payload):
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--scan-worker"]
+    return [sys.executable, "-u", "-m", "sherlock_local.worker"]
+
+
 class JobManager:
     def __init__(self, command_factory=None, max_jobs=20, max_seconds=600):
-        self.command_factory = command_factory or (lambda payload: [sys.executable, "-u", "-m", "sherlock_local.worker"])
+        self.command_factory = command_factory or worker_command
         self.max_jobs = max_jobs
         self.max_seconds = max_seconds
         self.jobs = OrderedDict()
