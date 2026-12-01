@@ -4,6 +4,7 @@ import copy
 import json
 import sys
 
+from requests import exceptions
 from sherlock_project.notify import QueryNotify
 from sherlock_project.sherlock import sherlock
 
@@ -11,7 +12,7 @@ from sherlock_local.catalog import site_catalog
 
 
 def run_scan(payload, emit):
-    catalog = site_catalog()
+    catalog = payload.get("definitions") or site_catalog()
     names = payload.get("sites") or list(catalog)
     data = {name: copy.deepcopy(catalog[name]) for name in names}
     emit({"type": "started", "total": len(data)})
@@ -19,24 +20,41 @@ def run_scan(payload, emit):
     class Notify(QueryNotify):
         def update(self, result):
             status = {"Claimed": "found", "Available": "absent"}.get(result.status.value, "unknown")
-            detail = str(result.context or "")
+            detail = {
+                "found": "Sherlock’un platform kuralı bir profil eşleşmesi buldu.",
+                "absent": "Sherlock’un platform kuralı profil eşleşmesi bulamadı.",
+                "unknown": "Profil durumu doğrulanamadı.",
+            }[status]
+            code = None
             # Sherlock 0.16 calls every non-2xx status_code response Available.
             # Its completed future lets the adapter distinguish errors from 404.
             future = data[result.site_name].get("request_future")
             if future is not None and future.done():
                 try:
                     code = future.result().status_code
-                    if code >= 400 and code not in (404, 410):
+                    if code in (404, 410):
+                        status = "absent"
+                        detail = f"Platform profilin bulunmadığını bildirdi (HTTP {code})."
+                    elif code >= 400:
                         status = "unknown"
-                        detail = f"Platform HTTP {code} yanıtı verdi; hesap durumu doğrulanamadı."
+                        detail = ("Platform istek sınırına ulaştı (HTTP 429)." if code == 429
+                                  else f"Platform HTTP {code} yanıtı verdi. Profil doğrulanamadı.")
+                except exceptions.Timeout:
+                    status = "unknown"
+                    detail = "Platform yanıtı zaman aşımına uğradı."
+                except exceptions.RequestException:
+                    status = "unknown"
+                    detail = "Platforma bağlanılamadı."
                 except Exception:
                     status = "unknown"
+                    detail = "Platform yanıtı işlenemedi."
             if result.status.value == "Illegal":
                 detail = "Kullanıcı adı bu platformun biçimine uygun değil."
             elif result.status.value == "WAF":
+                status = "unknown"
                 detail = "Platform otomatik isteği engelledi."
             emit({"type": "result", "site": result.site_name, "url": result.site_url_user,
-                  "status": status, "detail": detail, "elapsed": result.query_time})
+                  "status": status, "detail": detail, "elapsed": result.query_time, "http_status": code})
 
     sherlock(payload["username"], data, Notify(), timeout=payload.get("timeout", 15))
     emit({"type": "done"})

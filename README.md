@@ -2,7 +2,7 @@
 
 Bilgisayarında çalışan, **Türkçe kullanıcı adı arama uygulaması**. Bir kullanıcı adını platformlar arasında arar, sonuçları tarayıcıda gösterir ve CSV olarak dışa aktarır.
 
-![Sherlock Local arayüzü](docs/images/sherlock-local.png)
+![Sherlock Local demosu: kullanıcı adı arama, yeniden kontrol ve tarama karşılaştırması](docs/images/sherlock-local-demo.gif)
 
 ## Sherlock hakkında
 
@@ -17,7 +17,14 @@ Bu uygulamanın arama motoru **[sherlock-project/sherlock](https://github.com/sh
 - Taramayı gerçekten sonlandıran **Durdur** düğmesi.
 - Excel ile uyumlu UTF-8 BOM içeren CSV indirme.
 - Aynı tarayıcı sekmesi yenilendiğinde devam eden aramaya geri dönme.
-- Yalnızca `127.0.0.1` üzerinde çalışma; veritabanı ve kalıcı arama geçmişi yok.
+- Yalnızca `127.0.0.1` üzerinde çalışma ve isteğe bağlı tarama kaydı.
+
+## 0.2 yenilikleri
+
+- **Gerekçe:** Her sonuç, eşleşme kararını veya zaman aşımı, istek sınırı ve bağlantı hatası gibi doğrulama sorunlarını açıklar. CSV, varsa HTTP durumunu ve satırın katalog sürümünü içerir.
+- **Yeniden kontrol:** Sonuç satırlarını seçerek veya **Belirsiz sonuçları yeniden kontrol et** ile taramayı daralt. Yeni yanıtlar eski satırların yerini alır, diğer sonuçlar korunur.
+- **Katalog:** **Kataloğu güncelle**, resmi Sherlock kaynağındaki mevcut platformlarla uyumlu metin eşleştirme kurallarını indirir. Paketle gelen platform adresleri, istek yöntemleri ve platform listesi korunur. Önceki sürüme dönülebilir.
+- **Karşılaştırma:** **Taramayı kaydet** ile taramayı tarayıcıya kaydet. Aynı kullanıcı adına ait iki kaydı tarih sırasıyla seçerek durum değişikliklerini karşılaştır. Bir platform taramalardan birinde yer almıyorsa sonuç **Kontrol edilmedi** olarak gösterilir. En fazla 20 kayıt saklanır ve kayıtları silebilirsin. Tarayıcı profili veya yerel port değişirse mevcut kayıtlar o oturuma taşınmaz.
 
 ## Windows'ta başlatma
 
@@ -70,7 +77,7 @@ Kullanıcı adı: 1–64 karakter; harf, rakam, alt çizgi, nokta ve tire. İlk 
 
 Aynı kullanıcı adı, hesapların aynı kişiye ait olduğunu kanıtlamaz. Platform değişiklikleri yanlış pozitif veya yanlış negatif üretebilir. Bu sürüm, açılışta dış sunucudan veri indirmek yerine Sherlock **0.16.0 ile paketlenmiş 394 adet yetişkin içerik olarak işaretlenmemiş platform tanımını** kullanır. Tanımlar güncel platform davranışlarından geri kalabilir; Sherlock'un güncel çevrimiçi kataloğu ve dışlama listesi bu sürümde otomatik alınmaz. Paket yükseltmesi entegrasyon testlerinden geçirilmelidir.
 
-Her istek için süre sınırı 3–60 saniye, bütün tarama için 10 dakikadır. Tek seferde bir tarama yürütülür. Tamamlanan/durdurulan son 20 tarama yalnızca bellekte tutulur; uygulama kapanınca silinir. Sekmede yalnızca devam eden aramanın rastgele kimliği `sessionStorage` içinde tutulur. İndirilen CSV dosyaları senin bilgisayarında kalır. Uygulama sorguları platformlara gönderir; platformlar normal ağ isteği bilgilerini görebilir.
+Her istek için süre sınırı 3–60 saniye, bütün tarama için 10 dakikadır. Tek seferde bir tarama yürütülür. Sunucu, son 20 taramayı uygulama kapanana kadar bellekte tutar. Açıkça kaydettiğin taramalar tarayıcıda kalır. Sekmede devam eden aramanın rastgele kimliği `sessionStorage` içinde tutulur. İndirilen CSV dosyaları bilgisayarında kalır. Uygulama sorguları platformlara gönderir; platformlar normal ağ isteği bilgilerini görebilir.
 
 ## Geliştirme ve test
 

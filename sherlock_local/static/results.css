@@ -1,0 +1,35 @@
+.scan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+  margin-block: .9rem;
+  font-size: .85rem;
+}
+
+.scan-actions select {
+  display: block;
+  max-width: min(100%, 20rem);
+  margin-top: .25rem;
+  padding: .4rem;
+  color: inherit;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: .35rem;
+}
+
+.scan-history {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: white;
+}
+
+.scan-history p, .scan-history li {
+  font-size: .85rem;
+  line-height: 1.5;
+}
+
+#comparison-results:empty, #history-message:empty { display: none; }
+#results-body input[type="checkbox"] { accent-color: var(--green); }

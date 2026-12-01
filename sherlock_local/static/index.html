@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="tr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f3ee"><title>Sherlock Local · Kullanıcı adı arama</title><link rel="stylesheet" href="/static/styles.css"><script src="/static/app.js" defer></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f3ee"><title>Sherlock Local · Kullanıcı adı arama</title><link rel="stylesheet" href="/static/styles.css"><link rel="stylesheet" href="/static/results.css"><script src="/static/app.js" defer></script></head>
 <body>
 <aside class="sidebar">
   <a class="brand" href="/" aria-label="Sherlock Local ana sayfa"><span class="brand-icon">s.</span><span>sherlock<span class="brand-local">LOCAL</span></span></a>
   <div class="workspace-label">ÇALIŞMA ALANI</div>
   <a class="nav active" href="/">⌕ <span>Kullanıcı adı ara</span><span class="nav-dot"></span></a>
   <div class="sidebar-note"><span class="note-symbol">↗</span><strong>Açık kaynak gücü.<br>Yerel çalışma alanın.</strong><p>Sherlock motoruyla herkese açık profilleri tek bir yerden keşfet.</p><a href="https://github.com/sherlock-project/sherlock" target="_blank" rel="noopener noreferrer">Sherlock projesi ↗</a></div>
-  <div class="local-status"><span class="dot"></span> Bu bilgisayarda çalışıyor<span>127.0.0.1 · v0.1.0</span></div>
+  <div class="local-status"><span class="dot"></span> Bu bilgisayarda çalışıyor<span>127.0.0.1 · v0.2.0</span></div>
 </aside>
 <main>
   <header class="topbar"><span>Çalışma alanı <span class="breadcrumb">/</span> <b>Kullanıcı adı arama</b></span><span class="private-badge"><span class="dot"></span> Yerel oturum</span></header>
@@ -23,6 +23,11 @@
         <div class="presets" role="group" aria-label="Platform grupları"><button type="button" class="preset selected" data-preset="popular">✦ Popüler platformlar</button><button type="button" class="preset" data-preset="all">◎ Tüm platformlar</button><span id="selection-note">Platformlar yükleniyor…</span></div>
         <div id="platform-picker" hidden><label class="sr-only" for="platform-filter">Platform ara</label><input id="platform-filter" class="platform-filter" placeholder="Platform adıyla filtrele…"><div class="platform-list" id="platform-list"></div></div>
       </form>
+      <div class="scan-actions">
+        <span id="catalog-version" role="status">Katalog yükleniyor…</span>
+        <button class="secondary" type="button" id="catalog-update" disabled>Kataloğu güncelle</button>
+        <button class="secondary" type="button" id="catalog-rollback" disabled>Önceki kataloğa dön</button>
+      </div>
       <p id="error" class="error" role="alert" hidden></p>
     </section>
     <section class="results-section" aria-labelledby="results-title">
@@ -30,9 +35,27 @@
       <div id="progress-area" class="progress-area" hidden><div><span id="progress-label" role="status" aria-live="polite">Arama başlatılıyor…</span><span id="progress-count"></span></div><progress id="progress" value="0" max="1" aria-label="Arama ilerlemesi"></progress></div>
       <div id="results-toolbar" class="results-toolbar" hidden><div class="tabs" role="group" aria-label="Sonuç filtresi"><button class="tab selected" data-filter="all">Tümü <span id="count-all">0</span></button><button class="tab" data-filter="found">Bulundu <span id="count-found">0</span></button><button class="tab" data-filter="absent">Bulunamadı <span id="count-absent">0</span></button><button class="tab" data-filter="unknown">Kontrol edilemedi <span id="count-unknown">0</span></button></div><label class="sr-only" for="result-filter">Sonuçlarda ara</label><input id="result-filter" placeholder="Sonuçlarda ara…"></div>
       <div id="empty-state" class="empty-state"><div class="empty-icon" aria-hidden="true">⌕<span>+</span></div><h3>Her keşif bir isimle başlar.</h3><p>Yukarıya bir kullanıcı adı yaz; bulunan profiller,<br>bağlantılar ve kontrol durumları burada görünsün.</p><div class="empty-steps"><span><b>01</b> Kullanıcı adı gir</span><span class="step-line"></span><span><b>02</b> Platformları seç</span><span class="step-line"></span><span><b>03</b> İzleri keşfet</span></div></div>
-      <div id="table-wrap" class="table-wrap" hidden><table><thead><tr><th>PLATFORM</th><th>DURUM</th><th>PROFİL BAĞLANTISI</th><th>SÜRE</th><th></th></tr></thead><tbody id="results-body"></tbody></table><p id="no-matches" hidden>Bu filtreye uygun sonuç yok.</p></div>
+      <div id="result-actions" class="scan-actions" hidden>
+        <button class="secondary" type="button" id="retry-selected" disabled>Seçilenleri yeniden kontrol et</button>
+        <button class="secondary" type="button" id="retry-unknown" disabled>Belirsiz sonuçları yeniden kontrol et</button>
+        <button class="secondary" type="button" id="save-scan" disabled>Taramayı kaydet</button>
+      </div>
+      <div id="table-wrap" class="table-wrap" hidden><table><thead><tr><th>SEÇ</th><th>PLATFORM</th><th>DURUM</th><th>PROFİL BAĞLANTISI</th><th>GEREKÇE</th><th>SÜRE</th></tr></thead><tbody id="results-body"></tbody></table><p id="no-matches" hidden>Bu filtreye uygun sonuç yok.</p></div>
+      <section class="scan-history" aria-labelledby="history-title">
+        <h2 id="history-title">Kaydedilen taramalar</h2>
+        <p>Kayıtlar bu tarayıcıda saklanır. Karşılaştırmak için aynı kullanıcı adına ait iki tarama seç.</p>
+        <div class="scan-actions">
+          <label>Önceki tarama <select id="baseline"></select></label>
+          <label>Sonraki tarama <select id="comparison"></select></label>
+          <button class="secondary" type="button" id="compare-scans">Karşılaştır</button>
+          <button class="secondary" type="button" id="delete-scan">Önceki kaydı sil</button>
+        </div>
+        <p id="history-message" role="status"></p>
+        <ul id="comparison-results"></ul>
+      </section>
     </section>
     <footer><span><span class="footer-symbol">ⓘ</span> Aynı kullanıcı adı, aynı kişi anlamına gelmez. Sonuçları kaynak platformda doğrula.</span><a href="https://github.com/sherlock-project/sherlock" target="_blank" rel="noopener noreferrer">Sherlock açık kaynak projesi ↗</a></footer>
   </div>
 </main>
+
 </body></html>

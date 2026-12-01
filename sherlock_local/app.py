@@ -8,9 +8,10 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
+from requests.exceptions import RequestException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from sherlock_local.catalog import site_catalog
+from sherlock_local.catalog import CatalogStore
 from sherlock_local.jobs import BusyError, JobManager
 
 STATIC = Path(__file__).parent / "static"
@@ -29,12 +30,9 @@ class SearchRequest(BaseModel):
             raise ValueError("1–64 karakter kullanın: harf, rakam, alt çizgi, nokta veya tire.")
         return value
 
-    @field_validator("sites")
-    @classmethod
-    def valid_sites(cls, value):
-        if any(name not in site_catalog() for name in value):
-            raise ValueError("Bilinmeyen platform seçildi.")
-        return list(dict.fromkeys(value))
+class RetryRequest(BaseModel):
+    sites: list[str] = Field(min_length=1, max_length=1000)
+    timeout: int = Field(default=15, ge=3, le=60)
 
 
 def csv_cell(value):
@@ -42,8 +40,9 @@ def csv_cell(value):
     return "'" + value if value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")) else value
 
 
-def create_app(manager=None):
+def create_app(manager=None, catalog=None):
     manager = manager or JobManager()
+    catalog = catalog or CatalogStore()
 
     @asynccontextmanager
     async def lifespan(app):
@@ -75,18 +74,54 @@ def create_app(manager=None):
 
     @app.get("/api/sites")
     def sites():
-        names = sorted(site_catalog(), key=str.casefold)
+        definitions, revision = catalog.snapshot()
+        names = sorted(definitions, key=str.casefold)
         popular = [name for name in ["GitHub", "Reddit", "Instagram", "YouTube", "Pinterest", "Twitch", "Steam", "GitLab", "Medium", "Spotify"] if name in names]
-        return {"sites": names, "popular": popular, "engine": "Sherlock 0.16.0"}
+        return {"sites": names, "popular": popular, "engine": "Sherlock 0.16.0", "catalog": revision}
 
-    @app.post("/api/searches", status_code=202)
-    def start_search(body: SearchRequest):
+    @app.post("/api/catalog/update")
+    def update_catalog():
         try:
-            return manager.start(body.username, body.sites or list(site_catalog()), body.timeout)
+            return catalog.update()
+        except (RequestException, ValueError, OSError):
+            raise HTTPException(502, "Katalog güncellenemedi. Mevcut katalog korunuyor.")
+
+    @app.post("/api/catalog/rollback")
+    def rollback_catalog():
+        try:
+            catalog.rollback()
+            return catalog.snapshot()[1]
+        except ValueError as error:
+            raise HTTPException(409, str(error))
+        except OSError:
+            raise HTTPException(503, "Katalog geri yüklenemedi.")
+
+    def launch(username, sites, timeout, previous=None):
+        definitions, revision = catalog.snapshot()
+        names = list(dict.fromkeys(sites)) or list(definitions)
+        if any(name not in definitions for name in names):
+            raise HTTPException(422, "Bilinmeyen platform seçildi.")
+        try:
+            return manager.start(username, names, timeout, definitions={name: definitions[name] for name in names},
+                                 catalog_version=revision["version"], previous=previous)
         except BusyError as error:
             raise HTTPException(409, str(error))
         except OSError:
             raise HTTPException(503, "Arama motoru başlatılamadı. Kurulumu kontrol edin.")
+
+    @app.post("/api/searches", status_code=202)
+    def start_search(body: SearchRequest):
+        return launch(body.username, body.sites, body.timeout)
+
+    @app.post("/api/searches/{job_id}/retry", status_code=202)
+    def retry_search(job_id: str, body: RetryRequest):
+        job = get_job(job_id)
+        if job["state"] == "running":
+            raise HTTPException(409, "Önce devam eden aramayı tamamlayın veya durdurun.")
+        observed = {row["site"] for row in job["results"]}
+        if not set(body.sites) <= observed:
+            raise HTTPException(422, "Yalnızca mevcut sonuçlar yeniden kontrol edilebilir.")
+        return launch(job["username"], body.sites, body.timeout, previous=job)
 
     @app.get("/api/searches/{job_id}")
     def snapshot(job_id: str):
@@ -102,10 +137,10 @@ def create_app(manager=None):
         job = get_job(job_id)
         output = io.StringIO(newline="")
         writer = csv.writer(output)
-        writer.writerow(["Kullanıcı adı", "Platform", "Durum", "Profil URL", "Süre (sn)", "Açıklama"])
+        writer.writerow(["Kullanıcı adı", "Platform", "Durum", "Profil URL", "Süre (sn)", "Açıklama", "HTTP", "Katalog"])
         labels = {"found": "Bulundu", "absent": "Bulunamadı", "unknown": "Kontrol edilemedi"}
         for result in job["results"]:
-            writer.writerow([csv_cell(v) for v in [job["username"], result["site"], labels[result["status"]], result["url"], result.get("elapsed"), result.get("detail")]])
+            writer.writerow([csv_cell(v) for v in [job["username"], result["site"], labels[result["status"]], result["url"], result.get("elapsed"), result.get("detail"), result.get("http_status"), result.get("catalog_version")]])
         return Response(output.getvalue().encode("utf-8-sig"), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="sherlock-{job_id[:8]}.csv"'})
 

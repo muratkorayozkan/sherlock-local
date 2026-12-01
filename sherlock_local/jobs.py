@@ -22,16 +22,18 @@ class JobManager:
         self.processes = {}
         self.lock = threading.RLock()
 
-    def start(self, username, sites, timeout):
+    def start(self, username, sites, timeout, *, definitions=None, previous=None, catalog_version=None):
         with self.lock:
             if any(job["state"] == "running" for job in self.jobs.values()):
                 raise BusyError("Önce devam eden aramayı durdurun veya tamamlanmasını bekleyin.")
             while len(self.jobs) >= self.max_jobs:
                 self.jobs.popitem(last=False)
             job_id = uuid.uuid4().hex
+            saved = copy.deepcopy(previous["results"]) if previous else []
             job = {"id": job_id, "username": username, "state": "running", "total": len(sites),
-                   "results": [], "error": None, "started_at": time.time()}
-            payload = {"username": username, "sites": sites, "timeout": timeout}
+                   "results": saved, "error": None, "started_at": time.time(),
+                   "checked": 0, "retry": previous is not None, "catalog_version": catalog_version}
+            payload = {"username": username, "sites": sites, "timeout": timeout, "definitions": definitions}
             process = subprocess.Popen(self.command_factory(payload), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                        stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
                                        creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
@@ -57,21 +59,29 @@ class JobManager:
                 except (ValueError, TypeError):
                     continue
                 with self.lock:
-                    job = self.jobs[job_id]
-                    if job["state"] != "running":
+                    job = self.jobs.get(job_id)
+                    if not job or job["state"] != "running":
                         break
                     if event.get("type") == "started":
                         job["total"] = event["total"]
                     elif event.get("type") == "result":
-                        job["results"].append({k: v for k, v in event.items() if k != "type"})
+                        result = {k: v for k, v in event.items() if k != "type"}
+                        result["catalog_version"] = job["catalog_version"]
+                        for index, old in enumerate(job["results"]):
+                            if old["site"] == result["site"]:
+                                job["results"][index] = result
+                                break
+                        else:
+                            job["results"].append(result)
+                        job["checked"] += 1
                     elif event.get("type") == "error":
                         job["error"] = event["message"]
                     elif event.get("type") == "done":
                         done = True
             code = process.wait()
             with self.lock:
-                job = self.jobs[job_id]
-                if job["state"] == "running":
+                job = self.jobs.get(job_id)
+                if job and job["state"] == "running":
                     job["state"] = "completed" if done and code == 0 and not job["error"] else "failed"
                     if job["state"] == "failed" and not job["error"]:
                         job["error"] = "Arama işlemi beklenmedik şekilde kapandı. Yeniden deneyin."
