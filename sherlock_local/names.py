@@ -21,7 +21,7 @@ def github_name_matches(name):
             if re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9-]{0,38}", item["login"])]
 
 
-def username_candidates(name):
+def username_candidates(name, *, preserve_accents=False):
     normalized = unicodedata.normalize("NFKD", name.casefold().replace("ı", "i"))
     folded = "".join(char for char in normalized if not unicodedata.combining(char))
     if not all(char.isalpha() or char.isspace() or char in "'’-‐‑" for char in folded):
@@ -29,6 +29,14 @@ def username_candidates(name):
     words = re.sub(r"['’\-‐‑]", "", folded).split()
     if len(words) < 2 or any(not re.fullmatch("[a-z]+", word) for word in words):
         raise ValueError("Latin harfleriyle bir ad ve soyad girin.")
+    if preserve_accents:
+        native = unicodedata.normalize("NFC", name)
+        if re.search("[çğıİöşüÇĞÖŞÜ]", native):
+            native = native.replace("I", "ı").replace("İ", "i")
+        native = native.lower()
+        words = re.sub(r"['’\-‐‑]", "", native).split()
+        if not all(word.isalpha() for word in words):
+            return []
     first, last = words[0], words[-1]
     all_names = "".join(words)
     variants = (

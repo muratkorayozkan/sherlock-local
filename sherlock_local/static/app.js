@@ -2,6 +2,12 @@
 const $ = (id) => document.getElementById(id);
 let catalog = [], popular = [], selection = new Set(), job = null, timer = null, filter = "all", pollingErrors = 0;
 const labels = {found: "Bulundu", absent: "Bulunamadı", unknown: "Kontrol edilemedi"};
+const reviewLabels = new Map([
+  ["unreviewed", "İncelenmedi"], ["relevant", "İlgili"],
+  ["unrelated", "İlgisiz"], ["uncertain", "Belirsiz"],
+]);
+let viewingSaved = false;
+let reviewSite = null;
 const sourceLabels = new Map([
   ["manual", "Elle girildi"],
   ["name_candidate", "İsimden üretilen öneri"],
@@ -12,6 +18,7 @@ let usernameSource = "manual";
 function setUsernameSource(source) {
   usernameSource = source;
   $("username-source").textContent = sourceLabels.get(source) ?? "Kaynak kaydedilmedi";
+  $("platform-preview").textContent = "";
 }
 
 $("username").addEventListener("input", () => setUsernameSource("manual"));
@@ -21,8 +28,9 @@ let scans = [], submitting = false;
 
 function updateActions() {
   const busy = submitting || job?.state === "running";
-  $("retry-selected").disabled = busy || !retrySelection.size;
-  $("retry-unknown").disabled = busy || !job?.results.some((row) => row.status === "unknown");
+  $("retry-selected").disabled = busy || viewingSaved || !retrySelection.size;
+  $("retry-unknown").disabled = busy || viewingSaved || !job?.results.some((row) => row.status === "unknown");
+  $("open-scan").disabled = busy || !scans.some((scan) => scan.id === $("baseline").value);
   $("save-scan").disabled = busy || !job?.results.length || scans.some((scan) => scan.id === job?.id);
   $("name-candidates").querySelectorAll("button").forEach((button) => { button.disabled = busy; });
 }
@@ -39,24 +47,39 @@ async function searchName(onGitHub) {
   try {
     const data = await api(onGitHub ? "/api/github-name-search" : "/api/name-candidates",
       {method: "POST", body: JSON.stringify({name})});
-    const candidates = onGitHub ? data.matches : data.candidates;
     if ($("full-name").value.trim() !== name) return;
-    for (const candidate of candidates) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "secondary";
-      button.textContent = "@" + candidate;
-      button.addEventListener("click", () => {
-        $("username").value = candidate;
-        setUsernameSource(onGitHub ? "github_name" : "name_candidate");
-        $("username").focus();
-        status.textContent = "Kullanıcı adı seçildi. Platformları seçip aramayı başlatabilirsin.";
-      });
-      list.append(button);
+    const groups = onGitHub ? [["", data.matches]] : [
+      ["Sadeleştirilmiş", data.candidates],
+      ["Özgün karakterli", data.accented_candidates],
+    ];
+    for (const [title, candidates] of groups) {
+      if (!candidates?.length) continue;
+      const group = document.createElement("div");
+      group.className = "scan-actions candidate-group";
+      if (title) {
+        const heading = document.createElement("strong");
+        heading.textContent = title;
+        group.append(heading);
+      }
+      for (const candidate of candidates) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "secondary";
+        button.textContent = "@" + candidate;
+        button.addEventListener("click", () => {
+          $("username").value = candidate;
+          setUsernameSource(onGitHub ? "github_name" : "name_candidate");
+          $("username").focus();
+          status.textContent = "Kullanıcı adı seçildi. Platformları seçip aramayı başlatabilirsin.";
+        });
+        group.append(button);
+      }
+      list.append(group);
     }
+    const count = groups.reduce((sum, [, candidates]) => sum + (candidates?.length ?? 0), 0);
     status.textContent = onGitHub
-      ? `GitHub’da ${candidates.length} olası profil eşleşmesi bulundu.`
-      : `${candidates.length} öneri bulundu.`;
+      ? `GitHub’da ${count} olası profil eşleşmesi bulundu.`
+      : `${count} öneri bulundu.`;
     updateActions();
   } catch (error) {
     status.textContent = error.message;
@@ -86,6 +109,7 @@ async function api(path, options = {}) {
   return data;
 }
 function updateSelection() {
+  $("platform-preview").textContent = "";
   $("platform-count").textContent = selection.size;
   $("selection-note").textContent = `${selection.size} platform seçili · ${catalog.length} platform mevcut`;
   document.querySelectorAll(".preset").forEach((button) => {
@@ -105,6 +129,29 @@ function buildPlatforms() {
   $("platform-list").replaceChildren(fragment); updateSelection();
 }
 function safeUrl(value) { try { const u = new URL(value); return ["http:", "https:"].includes(u.protocol) ? u.href : null; } catch { return null; } }
+
+function externalLink(url, label, description) {
+  const link = document.createElement("a");
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = label;
+  if (description) link.setAttribute("aria-label", description);
+  return link;
+}
+
+function archiveUrl(profile) {
+  const url = new URL(profile);
+  if (url.username || url.password) return null;
+  url.hash = "";
+  return "https://web.archive.org/web/*/" + url.href;
+}
+
+function webSearchUrl(username, site) {
+  const url = new URL("https://www.google.com/search");
+  url.searchParams.set("q", `"${username}" "${site.replaceAll('"', '')}"`);
+  return url.href;
+}
 function render() {
   if (!job) return;
   const running = job.state === "running", results = job.results;
@@ -118,7 +165,8 @@ function render() {
   $("progress").max = job.total || 1; $("progress").value = checked;
   $("progress-count").textContent = `${checked} / ${job.total} platform`;
   $("progress-label").textContent = {running: "Platformlar kontrol ediliyor…", completed: "Arama tamamlandı", cancelled: "Arama durduruldu · tamamlanan sonuçlar korundu", failed: "Arama tamamlanamadı"}[job.state];
-  $("result-subtitle").textContent = `@${job.username} · ${job.retry ? "Yeniden kontrol" : "Arama"} · ${job.catalog_version ?? "Katalog bilgisi yok"}`;
+  const scanLabel = viewingSaved ? "Kayıtlı tarama" : job.retry ? "Yeniden kontrol" : "Arama";
+  $("result-subtitle").textContent = `@${job.username} · ${scanLabel} · ${job.catalog_version ?? "Katalog bilgisi yok"}`;
   $("result-source").textContent = sourceLabels.get(job.source) ?? "Kaynak kaydedilmedi";
   $("result-source-line").hidden = false;
   $("result-count").textContent = results.length;
@@ -136,13 +184,19 @@ function render() {
     badge.className = "status " + r.status; badge.textContent = labels[r.status] || labels.unknown; badge.title = r.detail || ""; state.append(badge);
     const url = safeUrl(r.url), linkCell = document.createElement("td");
     if (url && r.status === "found") {
-      const link = document.createElement("a"); link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = r.url; linkCell.append(link);
+      linkCell.append(externalLink(url, r.url));
+      const archive = archiveUrl(url);
+      if (archive) {
+        linkCell.append(externalLink(archive, "Arşivde ara", `${r.site} profilini arşivde ara`));
+      }
+    } else if (r.status === "unknown") {
+      linkCell.append(externalLink(webSearchUrl(job.username, r.site), "Web’de kontrol et", `${r.site} sonucunu web’de kontrol et`));
     } else { linkCell.textContent = "—"; }
     const reason = document.createElement("td");
     reason.textContent = r.detail || "Gerekçe kaydedilmedi.";
     const selectCell = document.createElement("td"), checkbox = document.createElement("input");
     checkbox.type = "checkbox";
-    checkbox.disabled = running || submitting;
+    checkbox.disabled = running || submitting || viewingSaved;
     checkbox.checked = retrySelection.has(r.site);
     checkbox.setAttribute("aria-label", `${r.site} sonucunu seç`);
     checkbox.addEventListener("change", () => {
@@ -152,7 +206,16 @@ function render() {
     });
     selectCell.append(checkbox);
     const elapsed = document.createElement("td"); elapsed.textContent = typeof r.elapsed === "number" ? r.elapsed.toFixed(2) + " sn" : "—";
-    row.append(selectCell, site, state, linkCell, reason, elapsed); fragment.append(row);
+    const review = document.createElement("td");
+    const reviewButton = document.createElement("button");
+    reviewButton.type = "button";
+    reviewButton.className = "secondary";
+    reviewButton.textContent = reviewLabels.get(r.review?.status) ?? "İncelenmedi";
+    reviewButton.setAttribute("aria-label", `${r.site} incelemesi: ${reviewButton.textContent}`);
+    reviewButton.disabled = running || submitting;
+    reviewButton.addEventListener("click", () => openReview(r));
+    review.append(reviewButton);
+    row.append(selectCell, site, state, linkCell, reason, elapsed, review); fragment.append(row);
   });
   $("results-body").replaceChildren(fragment); $("no-matches").hidden = visible.length > 0;
   if (job.error) error(job.error);
@@ -184,8 +247,13 @@ async function submitSearch(path, payload) {
     retrySelection.clear();
     document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("selected", b.dataset.filter === "all"));
     job = result;
-    sessionStorage.setItem("sherlock-active", job.id);
-    poll();
+    viewingSaved = false;
+    if (job.state === "running") {
+      sessionStorage.setItem("sherlock-active", job.id);
+      poll();
+    } else {
+      sessionStorage.removeItem("sherlock-active");
+    }
   } catch (e) {
     error(e.message);
   } finally {
@@ -205,7 +273,7 @@ $("search-form").addEventListener("submit", (event) => {
   });
 });
 function retry(sites) {
-  if (job && sites.length) return submitSearch(`/api/searches/${job.id}/retry`, {sites, timeout:Number($("timeout").value)});
+  if (job && !viewingSaved && sites.length) return submitSearch(`/api/searches/${job.id}/retry`, {sites, timeout:Number($("timeout").value)});
 }
 $("retry-selected").addEventListener("click", () => retry([...retrySelection]));
 $("retry-unknown").addEventListener("click", () => retry(job.results.filter((row) => row.status === "unknown").map((row) => row.site)));
@@ -226,7 +294,31 @@ $("cancel-button").addEventListener("click", async () => {
     $("cancel-button").disabled = false;
   }
 });
-$("export-button").addEventListener("click", () => { if (job) window.location.href = `/api/searches/${job.id}/csv`; });
+function csvCell(value) {
+  let text = String(value ?? "");
+  if (/^[\t\r\n]|^\s*[=+\-@]/u.test(text)) text = "'" + text;
+  return '"' + text.replaceAll('"', '""') + '"';
+}
+
+$("export-button").addEventListener("click", () => {
+  if (!job) return;
+  const rows = [["Kullanıcı adı", "Platform", "Durum", "Profil URL", "Süre (sn)", "Açıklama",
+    "Kullanıcı adı kaynağı", "HTTP", "Katalog", "İnceleme durumu", "İnceleme notu", "İnceleme kaynağı"]];
+  for (const result of job.results) {
+    rows.push([
+      job.username, result.site, labels[result.status], result.url, result.elapsed, result.detail,
+      sourceLabels.get(job.source) ?? "Kaynak kaydedilmedi", result.http_status, result.catalog_version,
+      reviewLabels.get(result.review?.status) ?? "İncelenmedi", result.review?.note, result.review?.url,
+    ]);
+  }
+  const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  const url = URL.createObjectURL(new Blob(["\ufeff", csv], {type: "text/csv;charset=utf-8"}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `sherlock-${job.id.slice(0, 8)}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
 $("toggle-platforms").addEventListener("click", () => { const show = $("platform-picker").hidden; $("platform-picker").hidden = !show; $("toggle-platforms").setAttribute("aria-expanded", String(show)); });
 $("platform-filter").addEventListener("input", () => { const q = $("platform-filter").value.toLowerCase(); $("platform-list").querySelectorAll("label").forEach((l) => { l.hidden = !l.textContent.toLowerCase().includes(q); }); });
 document.querySelectorAll(".preset").forEach((button) => button.addEventListener("click", () => { selection = new Set(button.dataset.preset === "all" ? catalog : popular); updateSelection(); }));
@@ -259,7 +351,7 @@ $("catalog-update").addEventListener("click", () => changeCatalog("update"));
 $("catalog-rollback").addEventListener("click", () => changeCatalog("rollback"));
 
 function refreshHistory() {
-  for (const id of ["baseline", "comparison"]) {
+  for (const id of ["baseline", "comparison", "third-candidate"]) {
     const select = $(id);
     const previous = select.value;
     select.replaceChildren(new Option("Tarama seç", ""));
@@ -271,8 +363,10 @@ function refreshHistory() {
     if (scans.some((scan) => scan.id === previous)) select.value = previous;
   }
   $("compare-scans").disabled = scans.length < 2;
+  $("compare-candidates").disabled = new Set(scans.map((scan) => scan.username)).size < 2;
   $("delete-scan").disabled = scans.length === 0;
   updateActions();
+  document.dispatchEvent(new Event("sherlock:history-updated"));
 }
 
 function setHistory(next, message) {
@@ -281,9 +375,13 @@ function setHistory(next, message) {
     scans = next;
     refreshHistory();
     $("comparison-results").replaceChildren();
+    $("candidate-matrix").hidden = true;
+    $("candidate-message").textContent = "";
     $("history-message").textContent = message;
+    return true;
   } catch {
     $("history-message").textContent = "Tarayıcı kaydı kullanılamıyor veya depolama alanı dolu.";
+    return false;
   }
 }
 $("save-scan").addEventListener("click", () => {
@@ -293,6 +391,120 @@ $("save-scan").addEventListener("click", () => {
     return;
   }
   setHistory([job, ...scans], "Tarama bu tarayıcıya kaydedildi.");
+});
+
+$("baseline").addEventListener("change", updateActions);
+function openSavedScan(id) {
+  if (submitting || job?.state === "running") return;
+  const saved = scans.find((scan) => scan.id === id);
+  if (!saved) return;
+  job = structuredClone(saved);
+  viewingSaved = true;
+  retrySelection.clear();
+  filter = "all";
+  $("result-filter").value = "";
+  document.querySelectorAll(".tab").forEach((tab) => tab.classList.toggle("selected", tab.dataset.filter === "all"));
+  error("");
+  render();
+  $("results-title").scrollIntoView({block: "nearest"});
+}
+$("open-scan").addEventListener("click", () => openSavedScan($("baseline").value));
+
+function openReview(result) {
+  reviewSite = result.site;
+  $("review-title").textContent = `${result.site} · @${job.username}`;
+  $("review-status").value = reviewLabels.has(result.review?.status) ? result.review.status : "unreviewed";
+  $("review-note").value = result.review?.note ?? "";
+  $("review-url").value = result.review?.url ?? "";
+  $("review-error").textContent = "";
+  $("review-dialog").showModal();
+}
+
+$("close-review").addEventListener("click", () => $("review-dialog").close());
+$("review-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const result = job?.results.find((row) => row.site === reviewSite);
+  if (!result || job.state === "running") return;
+  const input = $("review-url").value.trim();
+  const url = input ? safeUrl(input) : "";
+  if (input && !url) {
+    $("review-error").textContent = "HTTP veya HTTPS bağlantısı gir.";
+    return;
+  }
+  const prior = result.review;
+  result.review = {status: $("review-status").value, note: $("review-note").value.trim(), url};
+  if (scans.some((scan) => scan.id === job.id)
+      && !setHistory(scans.map((scan) => scan.id === job.id ? structuredClone(job) : scan), "İnceleme kayda işlendi.")) {
+    result.review = prior;
+    $("review-error").textContent = "İnceleme kaydedilemedi. Tarayıcı depolamasını kontrol et.";
+    return;
+  }
+  $("review-dialog").close();
+  render();
+});
+
+$("compare-candidates").addEventListener("click", () => {
+  const choices = ["baseline", "comparison", "third-candidate"].map((id) => scans.find((scan) => scan.id === $(id).value));
+  const selected = choices.filter(Boolean);
+  const output = $("candidate-matrix");
+  output.hidden = true;
+  if (!choices[0] || !choices[1] || new Set(selected.map((scan) => scan.username)).size !== selected.length) {
+    $("candidate-message").textContent = "Karşılaştırmak için farklı kullanıcı adlarına ait iki veya üç kayıt seç.";
+    return;
+  }
+  const sites = [...new Set(selected.flatMap((scan) => scan.results.map((row) => row.site)))].sort();
+  const bySite = selected.map((scan) => new Map(scan.results.map((row) => [row.site, row])));
+  const table = document.createElement("table");
+  const header = table.createTHead().insertRow();
+  for (const label of ["Platform", ...selected.map((scan) => "@" + scan.username)]) {
+    const cell = document.createElement("th");
+    cell.scope = "col";
+    cell.textContent = label;
+    header.append(cell);
+  }
+  const body = table.createTBody();
+  for (const site of sites) {
+    const row = body.insertRow();
+    row.insertCell().textContent = site;
+    for (const lookup of bySite) {
+      const result = lookup.get(site);
+      const cell = row.insertCell();
+      const status = labels[result?.status] ?? "Kontrol edilmedi";
+      const url = result?.status === "found" && safeUrl(result.url);
+      if (url) cell.append(externalLink(url, status));
+      else cell.textContent = status;
+      if (result) {
+        const review = document.createElement("small");
+        review.textContent = reviewLabels.get(result.review?.status) ?? "İncelenmedi";
+        cell.append(review);
+      }
+    }
+  }
+  output.replaceChildren(table);
+  output.hidden = false;
+  $("candidate-message").textContent = `${selected.length} aday · ${sites.length} platform`;
+});
+
+let previewRequest = 0;
+$("preview-platforms").addEventListener("click", async () => {
+  const username = $("username").value.trim();
+  const sites = [...selection];
+  const request = ++previewRequest;
+  const output = $("platform-preview");
+  if (!username || !sites.length) {
+    output.textContent = "Önce kullanıcı adı yaz ve platform seç.";
+    return;
+  }
+  output.textContent = "Biçimler kontrol ediliyor…";
+  try {
+    const result = await api("/api/platform-preview", {method: "POST", body: JSON.stringify({username, sites})});
+    if (request !== previewRequest || username !== $("username").value.trim()
+        || sites.length !== selection.size || !sites.every((site) => selection.has(site))) return;
+    const incompatible = result.incompatible.length ? result.incompatible.join(", ") : "yok";
+    output.textContent = `Biçime uymayanlar: ${incompatible}. ${result.no_rule.length} platform için biçim kuralı yok.`;
+  } catch (error) {
+    if (request === previewRequest && output.textContent) output.textContent = error.message;
+  }
 });
 $("delete-scan").addEventListener("click", () => {
   const id = $("baseline").value;

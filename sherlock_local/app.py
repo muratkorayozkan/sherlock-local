@@ -102,7 +102,11 @@ def create_app(manager=None, catalog=None):
 
     @app.post("/api/name-candidates")
     def name_candidates(body: NameRequest):
-        return {"candidates": validated_candidates(body)}
+        candidates = validated_candidates(body)
+        accented = username_candidates(body.name, preserve_accents=True)
+        return {"candidates": candidates, "accented_candidates": [
+            candidate for candidate in accented if not candidate.isascii() and candidate not in candidates
+        ]}
 
     @app.post("/api/github-name-search")
     def github_name_search(body: NameRequest):
@@ -147,6 +151,22 @@ def create_app(manager=None, catalog=None):
     @app.post("/api/searches", status_code=202)
     def start_search(body: SearchRequest):
         return launch(body.username, body.sites, body.timeout, source=body.source)
+
+    @app.post("/api/platform-preview")
+    def platform_preview(body: SearchRequest):
+        definitions, _ = catalog.snapshot()
+        names = list(dict.fromkeys(body.sites))
+        if any(name not in definitions for name in names):
+            raise HTTPException(422, "Bilinmeyen platform seçildi.")
+        incompatible = []
+        no_rule = []
+        for name in names:
+            pattern = definitions[name].get("regexCheck")
+            if not pattern:
+                no_rule.append(name)
+            elif re.search(pattern, body.username) is None:
+                incompatible.append(name)
+        return {"checked": len(names), "incompatible": incompatible, "no_rule": no_rule}
 
     @app.post("/api/searches/{job_id}/retry", status_code=202)
     def retry_search(job_id: str, body: RetryRequest):

@@ -28,7 +28,7 @@ Bu uygulamanın arama motoru **[sherlock-project/sherlock](https://github.com/sh
 
 ## Windows'ta başlatma
 
-64 bit Windows için [en güncel sürümden](https://github.com/muratkorayozkan/sherlock-local/releases/latest) `SherlockLocal-0.3.1-Windows-x64-Setup.exe` dosyasını indir ve aç. Kurulum kendi Windows hesabına yapılır. Python kurulumu ve yönetici yetkisi gerekmez. Sonrasında Başlat menüsünden **Sherlock Local** uygulamasını açabilirsin.
+64 bit Windows için [en güncel sürümden](https://github.com/muratkorayozkan/sherlock-local/releases/latest) `SherlockLocal-0.4.0-Windows-x64-Setup.exe` dosyasını indir ve aç. Kurulum kendi Windows hesabına yapılır. Python kurulumu ve yönetici yetkisi gerekmez. Sonrasında Başlat menüsünden **Sherlock Local** uygulamasını açabilirsin.
 
 Kurulum dosyası dijital olarak imzalanmamıştır. Sürümdeki SHA-256 dosyası ile indirdiğin dosyanın özetini karşılaştırabilirsin. Uygulamayı kaldırmak için aynı kurulum dosyasını PowerShell'de `--uninstall` ile çalıştır. Bu işlem tarayıcıdaki tarama kayıtlarını silmez.
 
@@ -74,6 +74,20 @@ Tarama, zaman aşımı veya geçici sunucu hatası alan en fazla sekiz platformu
 
 Sonuç başlığında kullanıcı adını elle mi girdiğini, isimden üretilen önerilerden mi seçtiğini, yoksa GitHub ad aramasında mı bulduğunu görebilirsin. Bu kaynak yeniden kontrol, kayıt ve CSV indirmede korunur. Eski taramalarda kaynak bilgisi bulunmayabilir.
 
+**Araştırma kaynakları** bölümü, [cipher387 OSINT koleksiyonunun](https://github.com/cipher387/osint_stuff_tool_collection) kullanıcı adları, arama motorları, web arşivleri ve belge bölümlerine bağlantı verir. Bağlantılar GitHub’da açılır ve tarama girdilerini taşımaz.
+
+- İsim önerileri, örneğin `deniz.yılmaz` ile `deniz.yilmaz` gibi özgün karakterli ve sadeleştirilmiş kullanıcı adlarını ayrı gösterir.
+- **Arşivde ara**, bulunan profilin adresini Wayback Machine’de açar.
+- **Web’de kontrol et**, doğrulanamayan sonuç için kullanıcı adı ve platform adıyla Google araması açar.
+
+Bu iki sonuç bağlantısı yalnızca tıklandığında ilgili dış hizmeti açar.
+
+- **İnceleme:** Tamamlanmış bir taramanın satırında değerlendirme, not ve kaynak bağlantısı kaydet. Tarama kayıtlıysa düzenlemeler tarayıcıya hemen yazılır. Kayıtlı taramayı **Önceki kaydı aç** ile tekrar açabilirsin. Uygulamanın CSV düğmesi otomatik tarama sonucunu ve inceleme alanlarını birlikte dışa aktarır.
+- **Aday karşılaştırması:** Farklı kullanıcı adlarına ait iki veya üç taramayı kaydet ve **Adayları karşılaştır** ile platform tablosunu aç. Bir taramada yer almayan platform **Kontrol edilmedi** olarak görünür.
+- **Biçim önizlemesi:** Aramadan önce **Platform biçimlerini kontrol et** düğmesiyle seçili platformların katalog kurallarını yerelde kontrol et. Biçime uymak profilin varlığını göstermez.
+
+**Koleksiyonlar ve inceleme panosu** bölümünde kayıtlı taramalara koleksiyon adı ve virgülle ayrılmış etiketler ekleyebilirsin. Koleksiyon veya etikete göre filtrele, iki tarama seç ve açıklamalı bir bağlantı kur. Panodaki tarama düğmesi ilgili kaydı açar. Koleksiyonlar, etiketler ve elle eklenen bağlantılar aynı tarayıcıda saklanır. Tasarıma [Linkwarden](https://github.com/linkwarden/linkwarden) ve [draw.io](https://github.com/jgraph/drawio) ilham verdi.
+
 1. Profil URL'si yerine kullanıcı adını yaz. Başındaki `@` işaretini ekleme.
 2. Popüler platformları kullan veya **Platformları seç** bölümünden listeyi düzenle.
 3. **Aramayı başlat** düğmesine bas. Başka arama başlatmadan önce mevcut aramayı tamamla veya durdur.
@@ -101,7 +115,7 @@ python -m pip install . -r requirements-build.txt
 ```
 
 Kurulum dosyası `dist` klasöründe oluşur.
-Bütün kurulum akışını geçici bir kullanıcı klasöründe doğrulamak için `python scripts/smoke-windows.py dist/SherlockLocal-0.3.1-Windows-x64-Setup.exe` komutunu çalıştır. Bu kontrol gerçek bir GitHub araması yapar ve internet bağlantısı gerektirir.
+Bütün kurulum akışını geçici bir kullanıcı klasöründe doğrulamak için `python scripts/smoke-windows.py dist/SherlockLocal-0.4.0-Windows-x64-Setup.exe` komutunu çalıştır. Bu kontrol gerçek bir GitHub araması yapar ve internet bağlantısı gerektirir.
 
 ```sh
 python -m pip install -e ".[dev]"

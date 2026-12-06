@@ -6,8 +6,9 @@
   <a class="brand" href="/" aria-label="Sherlock Local ana sayfa"><span class="brand-icon">s.</span><span>sherlock<span class="brand-local">LOCAL</span></span></a>
   <div class="workspace-label">ÇALIŞMA ALANI</div>
   <a class="nav active" href="/">⌕ <span>Kullanıcı adı ara</span><span class="nav-dot"></span></a>
+  <a class="nav" href="#arastirma-kaynaklari">↗ <span>Araştırma kaynakları</span></a>
   <div class="sidebar-note"><span class="note-symbol">↗</span><strong>Açık kaynak gücü.<br>Yerel çalışma alanın.</strong><p>Sherlock motoruyla herkese açık profilleri tek bir yerden keşfet.</p><a href="https://github.com/sherlock-project/sherlock" target="_blank" rel="noopener noreferrer">Sherlock projesi ↗</a></div>
-  <div class="local-status"><span class="dot"></span> Bu bilgisayarda çalışıyor<span>127.0.0.1 · v0.3.1</span></div>
+  <div class="local-status"><span class="dot"></span> Bu bilgisayarda çalışıyor<span>127.0.0.1 · v0.4.0</span></div>
 </aside>
 <main>
   <header class="topbar"><span>Çalışma alanı <span class="breadcrumb">/</span> <b>Kullanıcı adı arama</b></span><span class="private-badge"><span class="dot"></span> Yerel oturum</span></header>
@@ -37,6 +38,10 @@
         <div class="platform-heading"><span>Aranacak platformlar <span id="platform-count" class="count">…</span></span><button class="text-button" type="button" id="toggle-platforms" aria-expanded="false">Platformları seç <span>⌄</span></button></div>
         <div class="presets" role="group" aria-label="Platform grupları"><button type="button" class="preset selected" data-preset="popular">✦ Popüler platformlar</button><button type="button" class="preset" data-preset="all">◎ Tüm platformlar</button><span id="selection-note">Platformlar yükleniyor…</span></div>
         <div id="platform-picker" hidden><label class="sr-only" for="platform-filter">Platform ara</label><input id="platform-filter" class="platform-filter" placeholder="Platform adıyla filtrele…"><div class="platform-list" id="platform-list"></div></div>
+        <div class="scan-actions">
+          <button class="secondary" id="preview-platforms" type="button">Platform biçimlerini kontrol et</button>
+          <span id="platform-preview" role="status"></span>
+        </div>
       </form>
       <div class="scan-actions">
         <span id="catalog-version" role="status">Katalog yükleniyor…</span>
@@ -55,7 +60,7 @@
         <button class="secondary" type="button" id="retry-unknown" disabled>Belirsiz sonuçları yeniden kontrol et</button>
         <button class="secondary" type="button" id="save-scan" disabled>Taramayı kaydet</button>
       </div>
-      <div id="table-wrap" class="table-wrap" hidden><table><thead><tr><th>SEÇ</th><th>PLATFORM</th><th>DURUM</th><th>PROFİL BAĞLANTISI</th><th>GEREKÇE</th><th>SÜRE</th></tr></thead><tbody id="results-body"></tbody></table><p id="no-matches" hidden>Bu filtreye uygun sonuç yok.</p></div>
+      <div id="table-wrap" class="table-wrap" hidden><table><thead><tr><th>SEÇ</th><th>PLATFORM</th><th>DURUM</th><th>PROFİL BAĞLANTISI</th><th>GEREKÇE</th><th>SÜRE</th><th>İNCELEME</th></tr></thead><tbody id="results-body"></tbody></table><p id="no-matches" hidden>Bu filtreye uygun sonuç yok.</p></div>
       <section class="scan-history" aria-labelledby="history-title">
         <h2 id="history-title">Kaydedilen taramalar</h2>
         <p>Kayıtlar bu tarayıcıda saklanır. Karşılaştırmak için aynı kullanıcı adına ait iki tarama seç.</p>
@@ -63,14 +68,81 @@
           <label>Önceki tarama <select id="baseline"></select></label>
           <label>Sonraki tarama <select id="comparison"></select></label>
           <button class="secondary" type="button" id="compare-scans">Karşılaştır</button>
+          <button class="secondary" type="button" id="open-scan">Önceki kaydı aç</button>
           <button class="secondary" type="button" id="delete-scan">Önceki kaydı sil</button>
         </div>
         <p id="history-message" role="status"></p>
         <ul id="comparison-results"></ul>
+        <h3>Adayları yan yana karşılaştır</h3>
+        <p>Önceki ve sonraki taramayı seç. İstersen üçüncü bir kayıt ekle. Her sütun farklı bir kullanıcı adına ait olmalı.</p>
+        <div class="scan-actions">
+          <label>Üçüncü aday (isteğe bağlı) <select id="third-candidate"></select></label>
+          <button class="secondary" type="button" id="compare-candidates">Adayları karşılaştır</button>
+        </div>
+        <p id="candidate-message" role="status"></p>
+        <div class="table-wrap" id="candidate-matrix" hidden></div>
       </section>
+      <section class="scan-history" aria-labelledby="board-title">
+        <h2 id="board-title">Koleksiyonlar ve inceleme panosu</h2>
+        <p>Kayıtlı taramaları koleksiyon ve etiketlerle düzenle. Panoya eklenen bağlantılar senin değerlendirmendir.</p>
+        <form id="organize-scan" class="scan-actions">
+          <label>Tarama <select id="board-scan" required></select></label>
+          <label>Koleksiyon <input id="board-collection" maxlength="60" placeholder="Örn. Kendi hesaplarım"></label>
+          <label>Etiketler <input id="board-tags" maxlength="180" placeholder="Virgülle ayır"></label>
+          <button class="secondary" type="submit">Düzenlemeyi kaydet</button>
+        </form>
+        <div class="scan-actions">
+          <label>Koleksiyona göre filtrele <select id="board-filter"></select></label>
+          <label>Etikete göre filtrele <select id="tag-filter"></select></label>
+        </div>
+        <form id="connect-scans" class="scan-actions">
+          <label>İlk tarama <select id="edge-from" required></select></label>
+          <label>İkinci tarama <select id="edge-to" required></select></label>
+          <label>Bağlantının açıklaması <input id="edge-note" maxlength="100" placeholder="Örn. Aynı açık kaynak projesi"></label>
+          <button class="secondary" type="submit">Bağlantı ekle</button>
+        </form>
+        <p id="board-message" role="status"></p>
+        <div id="board-graph" class="board-graph">
+          <canvas id="board-lines" aria-hidden="true"></canvas>
+          <ul id="board-nodes" aria-label="Panodaki taramalar"></ul>
+        </div>
+        <ul id="board-edges" aria-label="Elle eklenen bağlantılar"></ul>
+      </section>
+    </section>
+    <section class="scan-history research-resources" id="arastirma-kaynaklari" aria-labelledby="resources-title">
+      <h2 id="resources-title">Araştırma kaynakları</h2>
+      <p>cipher387 koleksiyonunda ilgilendiğin kategoriyi GitHub’da aç. Bağlantılar yeni sekmede açılır.</p>
+      <ul class="research-links">
+        <li><a href="https://github.com/cipher387/osint_stuff_tool_collection#nicknames" target="_blank" rel="noopener noreferrer">Kullanıcı adları</a><span>Herkese açık profil arama kaynakları.</span></li>
+        <li><a href="https://github.com/cipher387/osint_stuff_tool_collection#search-engines" target="_blank" rel="noopener noreferrer">Arama motorları</a><span>Web’de araştırma için arama dizinleri.</span></li>
+        <li><a href="https://github.com/cipher387/osint_stuff_tool_collection#tools-for-working-with-web-archives" target="_blank" rel="noopener noreferrer">Web arşivleri</a><span>Web sayfalarının arşivlenmiş sürümlerini bulma araçları.</span></li>
+        <li><a href="https://github.com/cipher387/osint_stuff_tool_collection#documentsnewspapers" target="_blank" rel="noopener noreferrer">Belgeler ve gazeteler</a><span>Belge ve gazete koleksiyonları.</span></li>
+      </ul>
+      <p><a href="https://github.com/cipher387/osint_stuff_tool_collection" target="_blank" rel="noopener noreferrer">Koleksiyonun tamamını aç ↗</a></p>
     </section>
     <footer><span><span class="footer-symbol">ⓘ</span> Aynı kullanıcı adı, aynı kişi anlamına gelmez. Sonuçları kaynak platformda doğrula.</span><a href="https://github.com/sherlock-project/sherlock" target="_blank" rel="noopener noreferrer">Sherlock açık kaynak projesi ↗</a></footer>
   </div>
 </main>
 
+<dialog id="review-dialog" aria-labelledby="review-title">
+  <form id="review-form">
+    <h2 id="review-title">Profil incelemesi</h2>
+    <label>Değerlendirme
+      <select id="review-status">
+        <option value="unreviewed">İncelenmedi</option>
+        <option value="relevant">İlgili</option>
+        <option value="unrelated">İlgisiz</option>
+        <option value="uncertain">Belirsiz</option>
+      </select>
+    </label>
+    <label>Kaynak bağlantısı <input id="review-url" type="url" maxlength="2048" placeholder="https://"></label>
+    <label>Not <textarea id="review-note" rows="3" maxlength="1000"></textarea></label>
+    <p id="review-error" role="alert"></p>
+    <div class="scan-actions">
+      <button type="submit" class="secondary">İncelemeyi kaydet</button>
+      <button type="button" class="secondary" id="close-review">Vazgeç</button>
+    </div>
+  </form>
+</dialog>
+<script src="/static/board.js" defer></script>
 </body></html>

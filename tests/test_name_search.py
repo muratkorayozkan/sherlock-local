@@ -12,6 +12,7 @@ def test_turkish_name_yields_unique_ordered_handles():
         assert handles[:3] == ["isilyilmaz", "isil.yilmaz", "isil_yilmaz"]
         assert "isilcaglayilmaz" in handles
         assert len(handles) == len(set(handles))
+        assert response.json()["accented_candidates"][:2] == ["ışılyılmaz", "ışıl.yılmaz"]
 
 
 def test_name_search_rejects_username_and_urls():
